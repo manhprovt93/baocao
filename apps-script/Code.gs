@@ -1,5 +1,12 @@
 /***** CONFIG *****/
-const DRIVE_FOLDER_ID = "1I29rRyY1W00MKQC89sQ2_HJmLbmNdrVY";
+// spreadsheetId để trống = file Sheet đang gắn script này
+const MODULES = {
+  vesinh: { spreadsheetId: "", folderId: "1I29rRyY1W00MKQC89sQ2_HJmLbmNdrVY" },
+  game: {
+    spreadsheetId: "1dflZBRfAV0JlA0dmnJBUnC2bNha26nwS4_vviyG4pGU",
+    folderId: "1WQYBVR1YdcLKUciAt-7Sv_Cri8EM8gwA",
+  },
+};
 const SHEET_PERM = "Phân Quyền";
 const SHEET_DATA = "DATA";
 const TZ = "Asia/Bangkok";
@@ -19,15 +26,17 @@ function doPost(e) {
     const email = String(req.email || "").trim().toLowerCase();
     if (!email) return json_({ ok: false, error: "Thiếu email." });
 
-    const centers = getCentersForEmail_(email);
-    if (!centers.length) {
-      return json_({ ok: false, error: `Email ${email} chưa được phân quyền trong "${SHEET_PERM}".` });
-    }
-
     const payload = req.payload || {};
-    if (req.action === "bootstrap") return json_({ ok: true, email, centers });
-    if (req.action === "dashboard") return json_(getDashboard_(centers, payload));
-    if (req.action === "upload") return json_(uploadImages_(centers, payload));
+    if (req.action === "bootstrap") return json_(bootstrap_(email));
+
+    const key = String(payload.module || "");
+    if (!Object.prototype.hasOwnProperty.call(MODULES, key)) return json_({ ok: false, error: "Mục không hợp lệ." });
+    const mod = MODULES[key];
+    const centers = getCentersForEmail_(mod, email);
+    if (!centers.length) return json_({ ok: false, error: `Email ${email} chưa được phân quyền ở mục này.` });
+
+    if (req.action === "dashboard") return json_(getDashboard_(mod, centers, payload));
+    if (req.action === "upload") return json_(uploadImages_(mod, centers, payload));
     return json_({ ok: false, error: "Yêu cầu không hợp lệ." });
   } catch (err) {
     console.error(err);
@@ -40,8 +49,53 @@ function json_(obj) {
 }
 
 /***** PERMISSION *****/
-function getCentersForEmail_(email) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_PERM);
+// Trả về danh sách trung tâm của từng mục. Một mục lỗi không làm hỏng mục kia.
+function bootstrap_(email) {
+  const modules = {};
+  let failed = false;
+  Object.keys(MODULES).forEach((key) => {
+    try {
+      modules[key] = getCentersForEmail_(MODULES[key], email);
+    } catch (err) {
+      console.error(key, err);
+      modules[key] = [];
+      failed = true;
+    }
+  });
+  if (Object.keys(modules).every((key) => !modules[key].length)) {
+    return {
+      ok: false,
+      error: failed
+        ? "Không đọc được Google Sheet. Hãy báo quản trị viên."
+        : `Email ${email} chưa được phân quyền trong "${SHEET_PERM}".`,
+    };
+  }
+  return { ok: true, email, modules };
+}
+
+function getSpreadsheet_(mod) {
+  return mod.spreadsheetId ? SpreadsheetApp.openById(mod.spreadsheetId) : SpreadsheetApp.getActive();
+}
+
+function getSheet_(mod, name) {
+  const sh = getSpreadsheet_(mod).getSheetByName(name);
+  if (!sh) throw new Error(`Không thấy sheet "${name}"`);
+  return sh;
+}
+
+// Chạy 1 lần trong trình soạn Apps Script để cấp quyền và kiểm tra cả 2 file
+function kiemTra() {
+  Object.keys(MODULES).forEach((key) => {
+    const mod = MODULES[key];
+    getSheet_(mod, SHEET_PERM);
+    getSheet_(mod, SHEET_DATA);
+    DriveApp.getFolderById(mod.folderId).getName();
+    console.log(key + ": OK");
+  });
+}
+
+function getCentersForEmail_(mod, email) {
+  const sh = getSpreadsheet_(mod).getSheetByName(SHEET_PERM);
   if (!sh) throw new Error(`Không thấy sheet "${SHEET_PERM}"`);
   const values = sh.getDataRange().getValues();
   const out = [];
@@ -54,12 +108,6 @@ function getCentersForEmail_(email) {
 }
 
 /***** DATA *****/
-function getDataSheet_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_DATA);
-  if (!sh) throw new Error(`Không thấy sheet "${SHEET_DATA}"`);
-  return sh;
-}
-
 function extractDriveId_(input) {
   const s = String(input || "").trim();
   if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return s;
@@ -67,7 +115,7 @@ function extractDriveId_(input) {
   return m ? m[1] : "";
 }
 
-function uploadImages_(centers, payload) {
+function uploadImages_(mod, centers, payload) {
   const center = String(payload.center || "").trim();
   const dateKey = String(payload.dateKey || "").trim();
   const files = payload.files || [];
@@ -88,7 +136,7 @@ function uploadImages_(centers, payload) {
     return Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], `${dateKey} ${safeCenter} ${stamp}_${idx}.jpg`);
   });
 
-  const folder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+  const folder = DriveApp.getFolderById(mod.folderId);
   const ids = blobs.map((blob) => {
     const file = folder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -98,7 +146,7 @@ function uploadImages_(centers, payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const sh = getDataSheet_();
+    const sh = getSheet_(mod, SHEET_DATA);
     sh.appendRow([new Date(`${dateKey}T00:00:00+07:00`), center, true, ids.join("\n")]);
     sh.getRange(sh.getLastRow(), 1).setNumberFormat("dd/MM/yyyy");
     SpreadsheetApp.flush();
@@ -108,7 +156,7 @@ function uploadImages_(centers, payload) {
   return { ok: true, count: ids.length };
 }
 
-function getDashboard_(centers, query) {
+function getDashboard_(mod, centers, query) {
   const year = Number(query.year);
   const month = Number(query.month);
   if (!year || !month || month < 1 || month > 12) throw new Error("Tháng/năm không hợp lệ.");
@@ -116,7 +164,7 @@ function getDashboard_(centers, query) {
   const byCenter = {};
   centers.forEach((c) => (byCenter[c] = {}));
 
-  const vals = getDataSheet_().getDataRange().getValues();
+  const vals = getSheet_(mod, SHEET_DATA).getDataRange().getValues();
   for (let i = 1; i < vals.length; i++) {
     const c = String(vals[i][1] || "").trim();
     if (!centers.includes(c)) continue;

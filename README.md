@@ -10,6 +10,16 @@ Luồng: trình duyệt → Cloudflare Worker (đăng nhập Google) → Apps Sc
 
 Làm theo đúng thứ tự dưới đây. Bước 4 sẽ thay trang Apps Script cũ, nên làm sau cùng, ngoài giờ gửi báo cáo.
 
+## Mục "Chỉ số Máy Game"
+Dùng Sheet `1dflZBRfAV0JlA0dmnJBUnC2bNha26nwS4_vviyG4pGU` (có 2 tab "Phân Quyền" và "DATA", cấu trúc như báo cáo vệ sinh)
+và thư mục Drive `1WQYBVR1YdcLKUciAt-7Sv_Cri8EM8gwA`. Tài khoản deploy Apps Script phải có quyền **Chỉnh sửa** cả hai.
+Không cần Apps Script thứ hai: script của báo cáo vệ sinh phục vụ cả hai mục.
+
+## Cập nhật từ bản trước
+1. Apps Script: dán `Code.gs` mới, chọn hàm `kiemTra` rồi bấm **Run**, chấp nhận cấp quyền, xem log có 2 dòng OK.
+2. Deploy → Manage deployments → bút chì → Version: **New version** → Deploy.
+3. GitHub: tải đè `src/`, `public/`, `apps-script/` rồi commit. Cloudflare tự deploy.
+
 ## 1. GitHub
 1. Tạo repository Private tên `baocao`.
 2. Giải nén, tải toàn bộ nội dung thư mục `baocao` lên (Add file → Upload files, kéo thả cả thư mục con).

@@ -3,10 +3,12 @@
 [hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:linear-gradient(180deg,#f1e7ff,#fbf9ff 340px) no-repeat #fbf9ff;min-height:100vh}
 button,input,select{font:inherit;color:inherit}
-.wrap{max-width:1280px;margin:0 auto;padding:12px 12px calc(32px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.wrap{margin:0 auto;padding:12px 12px calc(32px + env(safe-area-inset-bottom));display:grid;gap:12px}
 main{display:grid;gap:12px;min-width:0}
 .card,.topbar{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 26px rgba(88,28,135,.08);padding:14px;min-width:0}
-.topbar{display:flex;align-items:center;gap:10px}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.actions{display:flex;gap:8px;margin-left:auto}
+.btn.switch{border-color:var(--brand);color:var(--brand)}
 .logo{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,var(--brand),var(--brand2))}
 .title{flex:1;min-width:0}
 h1{font-size:17px;margin:0}
@@ -65,14 +67,14 @@ select{background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/200
 
 /* Desktop: bảng ngang */
 .tableWrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:14px}
-table{border-collapse:separate;border-spacing:0;font-size:13px}
-th,td{height:42px;padding:3px;border-bottom:1px solid var(--line);background:#fff;text-align:center;min-width:40px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th,td{height:42px;padding:3px 1px;border-bottom:1px solid var(--line);background:#fff;text-align:center;min-width:28px}
 thead th{position:sticky;top:0;z-index:2;background:var(--soft)}
 th.name,th.pct{position:sticky;z-index:1}
-th.name{left:0;width:220px;min-width:220px;max-width:220px;text-align:left;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-th.pct{left:220px;min-width:74px;color:var(--brand);border-right:1px solid var(--line)}
+th.name{left:0;width:200px;min-width:200px;max-width:200px;text-align:left;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th.pct{left:200px;width:64px;min-width:64px;color:var(--brand);border-right:1px solid var(--line)}
 thead th.name,thead th.pct{z-index:3}
-td .day{width:32px;height:32px}
+td .day{width:100%;min-width:26px;max-width:40px;height:32px;padding:0}
 
 #toast{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;z-index:60;padding:13px 16px;border-radius:14px;color:#fff;background:var(--ok);box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:14px}
 #toast.err{background:#b91c1c}
@@ -91,10 +93,11 @@ td .day{width:32px;height:32px}
 .strip img.active{border-color:var(--brand)}
 body.locked{overflow:hidden}
 @media(min-width:861px){
-  .wrap{padding-top:20px}
+  .wrap{width:96%;margin:0 auto;padding:20px 0 32px}
   .modalCard{width:min(960px,94vw);height:min(760px,92vh);border-radius:20px;overflow:hidden}
   .fields{max-width:720px}
   .pickers{max-width:720px}
   .block{max-width:720px}
 }
+@media(max-width:560px){.actions{width:100%}.actions .btn{flex:1}.actions .switch{flex:2}}
 @media(max-width:380px){.fields,.pickers{grid-template-columns:1fr}}

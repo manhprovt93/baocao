@@ -1,5 +1,8 @@
-const MAX_PX = 600;          // cạnh dài nhất của ảnh khi gửi
-const JPEG_QUALITY = 0.6;
+// maxPx: cạnh dài nhất của ảnh khi gửi. Ảnh chỉ số giữ lớn hơn để đọc được số.
+const MODULES = {
+  vesinh: { title: "Báo cáo vệ sinh", button: "🧼 Báo cáo vệ sinh", logo: "🧼", maxPx: 600, quality: 0.6 },
+  game: { title: "Chỉ số Máy Game", button: "🎮 Chỉ số Máy Game", logo: "🎮", maxPx: 800, quality: 0.7 },
+};
 const MAX_FILES = 20;
 const TZ = "Asia/Bangkok";
 
@@ -8,7 +11,8 @@ const wide = window.matchMedia("(min-width: 861px)");
 const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 
 const state = {
-  centers: [], year: 0, month: 0, data: null, picked: [], busy: false, reading: false, request: 0,
+  email: "", modules: {}, module: "vesinh", pickedBy: { vesinh: [], game: [] },
+  centers: [], year: 0, month: 0, data: null, busy: false, reading: false, request: 0,
   modal: { items: [], idx: 0, zoom: 1, x: 0, y: 0 },
 };
 
@@ -50,6 +54,7 @@ let googleReady = false;
 async function showLogin() {
   $("appView").hidden = true;
   $("logoutBtn").hidden = true;
+  $("switchBtn").hidden = true;
   $("loginView").hidden = false;
   closeModal();
   $("meText").textContent = "Vui lòng đăng nhập";
@@ -76,38 +81,69 @@ async function showLogin() {
   }
 }
 
+const picked = () => state.pickedBy[state.module];
+
 function startApp(me) {
-  state.centers = me.centers;
+  if (!me.modules) return toast("Apps Script chưa được cập nhật bản mới.", false);
+  state.email = me.email;
+  state.modules = me.modules;
   $("loginView").hidden = true;
   $("appView").hidden = false;
   $("logoutBtn").hidden = false;
   $("meText").textContent = me.email;
 
-  $("centerSelect").replaceChildren(...me.centers.map((c) => el("option", { value: c, textContent: c })));
-  $("centerSelect").disabled = me.centers.length === 1;
-
   const today = todayKey();
   $("dateInput").max = today;
   $("dateInput").value = today;
   [state.year, state.month] = today.split("-").map(Number);
+  openModule(location.hash === "#game" ? "game" : "vesinh");
+}
+
+const allowed = (key) => Boolean(state.modules[key]?.length);
+const otherModule = () => (state.module === "game" ? "vesinh" : "game");
+
+function openModule(key) {
+  if (!allowed(key)) key = key === "game" ? "vesinh" : "game";
+  state.module = key;
+  state.centers = state.modules[key];
+  history.replaceState(null, "", key === "game" ? "#game" : location.pathname);
+
+  const mod = MODULES[key];
+  document.title = `${mod.title} - Trung tâm`;
+  $("pageTitle").textContent = mod.title;
+  $("logo").textContent = mod.logo;
+  $("switchBtn").textContent = MODULES[otherModule()].button;
+  $("switchBtn").hidden = false;
+
+  $("centerSelect").replaceChildren(...state.centers.map((c) => el("option", { value: c, textContent: c })));
+  $("centerSelect").disabled = state.centers.length === 1;
+  $("toast").hidden = true;
+  renderPreviews();
   loadDashboard();
 }
 
+function switchModule() {
+  if (state.busy || state.reading) return toast("Vui lòng đợi ảnh xử lý xong.", false);
+  const next = otherModule();
+  if (!allowed(next)) return toast(`Email của bạn chưa được phân quyền mục "${MODULES[next].title}".`, false);
+  openModule(next);
+}
+
 /* ===== Chọn ảnh ===== */
-async function compress(file) {
+async function compress(file, { maxPx, quality }) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, MAX_PX / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, maxPx / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = el("canvas", {
       width: Math.max(1, Math.round(img.naturalWidth * scale)),
       height: Math.max(1, Math.round(img.naturalHeight * scale)),
     });
     const ctx = canvas.getContext("2d", { alpha: false });
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+    return canvas.toDataURL("image/jpeg", quality);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -120,8 +156,8 @@ async function addFiles(input) {
   updateUploadButton();
   let failed = 0;
   for (const file of files) {
-    if (state.picked.length >= MAX_FILES) { toast(`Tối đa ${MAX_FILES} ảnh mỗi lần.`, false); break; }
-    try { state.picked.push({ name: file.name, dataUrl: await compress(file) }); }
+    if (picked().length >= MAX_FILES) { toast(`Tối đa ${MAX_FILES} ảnh mỗi lần.`, false); break; }
+    try { picked().push({ name: file.name, dataUrl: await compress(file, MODULES[state.module]) }); }
     catch { failed++; }
   }
   state.reading = false;
@@ -130,28 +166,29 @@ async function addFiles(input) {
 }
 
 function renderPreviews() {
-  const items = state.picked.map((p) => ({ thumb: p.dataUrl, full: p.dataUrl }));
-  $("previewGrid").replaceChildren(...state.picked.map((p, i) =>
+  const items = picked().map((p) => ({ thumb: p.dataUrl, full: p.dataUrl }));
+  $("previewGrid").replaceChildren(...picked().map((p, i) =>
     el("div", { className: "tile" },
       el("img", { src: p.dataUrl, alt: `Ảnh ${i + 1}`, onclick: () => openModal("Ảnh đã chọn", items, i) }),
       el("button", {
         type: "button", textContent: "✕", ariaLabel: `Bỏ ảnh ${i + 1}`,
-        onclick: () => { if (state.busy) return; state.picked.splice(i, 1); renderPreviews(); },
+        onclick: () => { if (state.busy) return; picked().splice(i, 1); renderPreviews(); },
       }))));
   updateUploadButton();
 }
 
 function updateUploadButton() {
-  const n = state.picked.length;
+  const n = picked().length;
   $("uploadBtn").disabled = !n || state.busy || state.reading || !$("dateInput").value;
   $("uploadBtn").textContent = state.busy ? "Đang gửi…" : state.reading ? "Đang xử lý ảnh…"
     : n ? `🚀 Gửi ${n} ảnh` : "Chọn ảnh để gửi";
 }
 
 async function upload() {
+  const module = state.module;
   const center = $("centerSelect").value;
   const dateKey = $("dateInput").value;
-  if (!state.picked.length || state.busy) return;
+  if (!picked().length || state.busy) return;
   if (dateKey > todayKey()) return toast("Không được chọn ngày tương lai.", false);
 
   state.busy = true;
@@ -159,8 +196,8 @@ async function upload() {
   $("progress").hidden = false;
   $("progressText").textContent = "Đang tải ảnh lên Drive, vui lòng không đóng trang…";
   try {
-    await api("/api/upload", { center, dateKey, files: state.picked });
-    state.picked = [];
+    await api("/api/upload", { module, center, dateKey, files: picked() });
+    state.pickedBy[module] = [];
     renderPreviews();
     toast("✅ Đã gửi báo cáo thành công!");
     [state.year, state.month] = dateKey.split("-").map(Number);
@@ -177,13 +214,13 @@ async function upload() {
 /* ===== Dashboard ===== */
 async function loadDashboard() {
   const request = ++state.request;
-  const { year, month } = state;
+  const { module, year, month } = state;
   $("monthLabel").textContent = `${String(month).padStart(2, "0")}/${year}`;
   $("nextMonth").disabled = `${year}-${String(month).padStart(2, "0")}` >= todayKey().slice(0, 7);
   state.data = null;
   $("dash").replaceChildren(el("div", { className: "empty", textContent: "Đang tải…" }));
   try {
-    const data = await api(`/api/dashboard?year=${year}&month=${month}`);
+    const data = await api(`/api/dashboard?module=${module}&year=${year}&month=${month}`);
     if (request !== state.request) return; // đã chuyển tháng khác
     state.data = data;
     renderDashboard();
@@ -336,6 +373,7 @@ $("cameraInput").onchange = (e) => addFiles(e.target);
 $("fileInput").onchange = (e) => addFiles(e.target);
 $("dateInput").onchange = updateUploadButton;
 $("uploadBtn").onclick = upload;
+$("switchBtn").onclick = switchModule;
 $("refreshBtn").onclick = loadDashboard;
 function moveMonth(step) {
   const d = new Date(state.year, state.month - 1 + step, 1);
@@ -349,7 +387,7 @@ $("logoutBtn").onclick = async () => {
   try {
     await api("/api/logout", {});
     window.google?.accounts.id.disableAutoSelect();
-    state.picked = [];
+    state.pickedBy = { vesinh: [], game: [] };
     renderPreviews();
     showLogin();
   } catch (e) { toast(e.message, false); }

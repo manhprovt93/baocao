@@ -62,14 +62,15 @@ async function handleApi(request, env, url) {
   if (route === "GET /api/me") return json(await callScript(env, "bootstrap", email));
 
   if (route === "GET /api/dashboard") {
+    const module = url.searchParams.get("module");
     const year = Number(url.searchParams.get("year"));
     const month = Number(url.searchParams.get("month"));
-    return json(await callScript(env, "dashboard", email, { year, month }));
+    return json(await callScript(env, "dashboard", email, { module, year, month }));
   }
 
   if (route === "POST /api/upload") {
-    const { center, dateKey, files } = await readJson(request);
-    return json(await callScript(env, "upload", email, { center, dateKey, files }));
+    const { module, center, dateKey, files } = await readJson(request);
+    return json(await callScript(env, "upload", email, { module, center, dateKey, files }));
   }
 
   throw new HttpError(404, "Không tìm thấy.");

@@ -12,12 +12,15 @@
 <body>
 <div class="wrap">
   <header class="topbar">
-    <div class="logo">🧼</div>
+    <div class="logo" id="logo">🧼</div>
     <div class="title">
-      <h1>Báo cáo vệ sinh</h1>
+      <h1 id="pageTitle">Báo cáo vệ sinh</h1>
       <p id="meText">Ảnh vệ sinh hằng ngày của các trung tâm</p>
     </div>
-    <button id="logoutBtn" class="btn small" hidden>Đăng xuất</button>
+    <div class="actions">
+      <button id="switchBtn" class="btn small switch" hidden></button>
+      <button id="logoutBtn" class="btn small" hidden>Đăng xuất</button>
+    </div>
   </header>
 
   <section id="loginView" class="card login" hidden>
