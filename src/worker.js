@@ -1,6 +1,6 @@
 const COOKIE = "bc_session";
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const MAX_BODY = 20 * 1024 * 1024;
+const MAX_BODY = 200 * 1024 * 1024;
 
 const enc = new TextEncoder();
 
