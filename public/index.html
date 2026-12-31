@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7c3aed">
+<title>Báo Cáo Vệ Sinh Trung Tâm</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧼</text></svg>">
+<link rel="stylesheet" href="/style.css">
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="logo">🧼</div>
+    <div class="title">
+      <h1>Báo cáo vệ sinh</h1>
+      <p id="meText">Ảnh vệ sinh hằng ngày của các trung tâm</p>
+    </div>
+    <button id="logoutBtn" class="btn small" hidden>Đăng xuất</button>
+  </header>
+
+  <section id="loginView" class="card login" hidden>
+    <div class="big">👋</div>
+    <h2>Xin chào!</h2>
+    <p class="muted">Đăng nhập bằng tài khoản Google đã được phân quyền.</p>
+    <div id="gbtn"></div>
+    <p id="inApp" class="notice" hidden>Trình duyệt trong Zalo/Facebook không đăng nhập Google được. Hãy mở trang này bằng Chrome hoặc Safari.</p>
+  </section>
+
+  <main id="appView" hidden>
+    <section class="card">
+      <h2>📸 Gửi ảnh báo cáo</h2>
+      <div class="fields">
+        <label>Trung tâm<select id="centerSelect"></select></label>
+        <label>Ngày báo cáo<input id="dateInput" type="date"></label>
+      </div>
+      <div class="pickers">
+        <label class="btn pick">📷 Chụp ảnh<input id="cameraInput" type="file" accept="image/*" capture="environment"></label>
+        <label class="btn pick">🖼️ Chọn từ máy<input id="fileInput" type="file" accept="image/*" multiple></label>
+      </div>
+      <div id="previewGrid" class="previews"></div>
+      <div id="progress" class="progress" hidden><span id="progressText"></span><div class="bar"><div></div></div></div>
+      <button id="uploadBtn" class="btn primary block" disabled>Chọn ảnh để gửi</button>
+    </section>
+
+    <section class="card">
+      <div class="dashTop">
+        <h2>📅 Theo dõi tháng</h2>
+        <div class="month">
+          <button id="prevMonth" class="btn small" aria-label="Tháng trước">◀</button>
+          <b id="monthLabel"></b>
+          <button id="nextMonth" class="btn small" aria-label="Tháng sau">▶</button>
+          <button id="refreshBtn" class="btn small" aria-label="Tải lại">🔄</button>
+        </div>
+      </div>
+      <div class="legend muted"><span><i class="dot ok"></i>Đã gửi</span><span><i class="dot no"></i>Chưa gửi</span></div>
+      <div id="dash"></div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<div id="modal" class="modal" role="dialog" aria-modal="true" hidden>
+  <div class="modalCard">
+    <div class="modalTop">
+      <b id="modalTitle"></b>
+      <div class="tools">
+        <button id="zoomOut" class="btn small" aria-label="Thu nhỏ">➖</button>
+        <button id="zoomIn" class="btn small" aria-label="Phóng to">➕</button>
+        <button id="closeModal" class="btn small" aria-label="Đóng">✕</button>
+      </div>
+    </div>
+    <div id="stage" class="stage">
+      <img id="stageImg" alt="Ảnh vệ sinh" referrerpolicy="no-referrer" draggable="false">
+      <button id="prevImg" class="nav left" aria-label="Ảnh trước">‹</button>
+      <button id="nextImg" class="nav right" aria-label="Ảnh sau">›</button>
+    </div>
+    <div id="strip" class="strip"></div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
