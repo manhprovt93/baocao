@@ -3,7 +3,7 @@ const MODULES = {
   vesinh: { title: "Báo cáo vệ sinh", button: "🧼 Báo cáo vệ sinh", logo: "🧼", maxPx: 600, quality: 0.6 },
   game: { title: "Chỉ số Máy Game", button: "🎮 Chỉ số Máy Game", logo: "🎮", maxPx: 800, quality: 0.7 },
 };
-const MAX_FILES = 20;
+const MAX_FILES = 200;
 const TZ = "Asia/Bangkok";
 
 const $ = (id) => document.getElementById(id);
