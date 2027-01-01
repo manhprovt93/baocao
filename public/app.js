@@ -4,6 +4,7 @@ const MODULES = {
   game: { title: "Chỉ số Máy Game", button: "🎮 Chỉ số Máy Game", logo: "🎮", maxPx: 800, quality: 0.7 },
 };
 const MAX_FILES = 200;
+const BATCH_SIZE = 10; // gửi từng đợt để không quá tải (Code.gs nhận tối đa 20 ảnh mỗi đợt)
 const TZ = "Asia/Bangkok";
 
 const $ = (id) => document.getElementById(id);
@@ -155,8 +156,9 @@ async function addFiles(input) {
   state.reading = true;
   updateUploadButton();
   let failed = 0;
-  for (const file of files) {
+  for (const [i, file] of files.entries()) {
     if (picked().length >= MAX_FILES) { toast(`Tối đa ${MAX_FILES} ảnh mỗi lần.`, false); break; }
+    $("uploadBtn").textContent = `Đang xử lý ảnh ${i + 1}/${files.length}…`;
     try { picked().push({ name: file.name, dataUrl: await compress(file, MODULES[state.module]) }); }
     catch { failed++; }
   }
@@ -169,7 +171,7 @@ function renderPreviews() {
   const items = picked().map((p) => ({ thumb: p.dataUrl, full: p.dataUrl }));
   $("previewGrid").replaceChildren(...picked().map((p, i) =>
     el("div", { className: "tile" },
-      el("img", { src: p.dataUrl, alt: `Ảnh ${i + 1}`, onclick: () => openModal("Ảnh đã chọn", items, i) }),
+      el("img", { src: p.dataUrl, loading: "lazy", alt: `Ảnh ${i + 1}`, onclick: () => openModal("Ảnh đã chọn", items, i) }),
       el("button", {
         type: "button", textContent: "✕", ariaLabel: `Bỏ ảnh ${i + 1}`,
         onclick: () => { if (state.busy) return; picked().splice(i, 1); renderPreviews(); },
@@ -179,6 +181,8 @@ function renderPreviews() {
 
 function updateUploadButton() {
   const n = picked().length;
+  $("cameraInput").disabled = $("fileInput").disabled = state.busy || state.reading;
+  $("logoutBtn").disabled = state.busy;
   $("uploadBtn").disabled = !n || state.busy || state.reading || !$("dateInput").value;
   $("uploadBtn").textContent = state.busy ? "Đang gửi…" : state.reading ? "Đang xử lý ảnh…"
     : n ? `🚀 Gửi ${n} ảnh` : "Chọn ảnh để gửi";
@@ -191,23 +195,38 @@ async function upload() {
   if (!picked().length || state.busy) return;
   if (dateKey > todayKey()) return toast("Không được chọn ngày tương lai.", false);
 
+  const queue = picked(); // ảnh gửi xong được bỏ khỏi danh sách, lỗi thì chỉ còn ảnh chưa gửi
+  const total = queue.length;
+  let sent = 0;
   state.busy = true;
   updateUploadButton();
   $("progress").hidden = false;
-  $("progressText").textContent = "Đang tải ảnh lên Drive, vui lòng không đóng trang…";
+  const bar = $("progress").querySelector(".bar div");
+  let wakeLock;
+  try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {} // giữ màn hình điện thoại không tắt
+
   try {
-    await api("/api/upload", { module, center, dateKey, files: picked() });
-    state.pickedBy[module] = [];
-    renderPreviews();
-    toast("✅ Đã gửi báo cáo thành công!");
-    [state.year, state.month] = dateKey.split("-").map(Number);
-    loadDashboard();
+    while (queue.length) {
+      const batch = queue.slice(0, BATCH_SIZE);
+      $("progressText").textContent = `Đã gửi ${sent}/${total} ảnh. Đang gửi tiếp, vui lòng không đóng trang…`;
+      bar.style.width = `${Math.max(3, (sent / total) * 100)}%`;
+      await api("/api/upload", { module, center, dateKey, files: batch });
+      queue.splice(0, batch.length);
+      sent += batch.length;
+      renderPreviews();
+    }
+    toast(`✅ Đã gửi thành công ${total} ảnh!`);
   } catch (e) {
-    toast(e.message, false);
+    toast(sent ? `Đã gửi ${sent}/${total} ảnh. ${e.message} Bấm Gửi để gửi tiếp ảnh còn lại.` : e.message, false);
   } finally {
+    wakeLock?.release().catch(() => {});
     state.busy = false;
     $("progress").hidden = true;
     updateUploadButton();
+    if (sent && !$("appView").hidden) {
+      [state.year, state.month] = dateKey.split("-").map(Number);
+      loadDashboard();
+    }
   }
 }
 
@@ -290,7 +309,7 @@ function openModal(title, items, idx) {
   document.body.classList.add("locked");
   $("prevImg").hidden = $("nextImg").hidden = items.length < 2;
   $("strip").replaceChildren(...items.map((it, i) => el("img", {
-    src: it.thumb, alt: `Ảnh ${i + 1}`, referrerPolicy: "no-referrer", onclick: () => show(i),
+    src: it.thumb, loading: "lazy", alt: `Ảnh ${i + 1}`, referrerPolicy: "no-referrer", onclick: () => show(i),
   })));
   show(idx);
 }
@@ -369,6 +388,7 @@ $("stage").addEventListener("wheel", (e) => {
 }, { passive: false });
 
 /* ===== Sự kiện ===== */
+addEventListener("beforeunload", (e) => { if (state.busy) e.preventDefault(); });
 $("cameraInput").onchange = (e) => addFiles(e.target);
 $("fileInput").onchange = (e) => addFiles(e.target);
 $("dateInput").onchange = updateUploadButton;
